@@ -139,6 +139,16 @@ class Motorships extends Model
         return '/themes/prokruiz/assets/img/ship-mini.png';
     }
 
+    # Витрина Азимут-Тур. getPic без галереи отдаёт чужой теплоход из темы prokruiz.
+    public function cardImage()
+    {
+        $pic = $this->pic;
+        if (!is_string($pic) || $pic === '' || strpos($pic, 'ship-mini.png') !== false) {
+            return '/themes/azimut-tur/assets/images/nophoto.png';
+        }
+        return $pic;
+    }
+
     public function setExistRoomsAttribute($json_string)
     {
         if(!$json_string) return;
@@ -575,15 +585,51 @@ class Motorships extends Model
     }
 
 
+    public static function filledPermanentDiscounts($value)
+    {
+        if (is_string($value)) {
+            $value = json_decode($value, true);
+        }
+        if (!is_array($value)) {
+            return [];
+        }
+
+        $filled = [];
+        foreach ($value as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $title = self::plainDiscountText($item['title'] ?? '');
+            $text = self::plainDiscountText($item['text'] ?? '');
+            $image = trim((string) ($item['image'] ?? ''));
+            if ($title === '' && $text === '' && $image === '') {
+                continue;
+            }
+            $filled[] = $item;
+        }
+
+        return $filled;
+    }
+
+    protected static function plainDiscountText($value)
+    {
+        $text = html_entity_decode(strip_tags((string) $value), ENT_QUOTES, 'UTF-8');
+        $text = str_replace("\xc2\xa0", ' ', $text);
+        return trim($text);
+    }
+
     function getPermanentDiscountsAttribute($value)
     {
-        return json_decode($value, true);
+        $filled = self::filledPermanentDiscounts($value);
+        return $filled ?: null;
     }
 
     function setPermanentDiscountsAttribute($value)
     {
-        if(!$value) return;
-        $this->attributes['permanent_discounts'] = json_encode($value, JSON_UNESCAPED_UNICODE);
+        $filled = self::filledPermanentDiscounts($value);
+        $this->attributes['permanent_discounts'] = $filled
+            ? json_encode(array_values($filled), JSON_UNESCAPED_UNICODE)
+            : null;
     }
 
     function getPermanentDiscounts()
@@ -626,7 +672,20 @@ class Motorships extends Model
         $this->saveTechs($this->id);
         $this->saveOnBorad($this->id);
         $this->savePrice();
-        //$this->recacheChekins();
+        $this->forgetCheckinCards();
+    }
+
+    # Карточка заезда в Cabox копирует скидки теплохода. Без сброса бейдж остаётся после удаления.
+    protected function forgetCheckinCards()
+    {
+        $ids = Checkins::where('motorship_id', $this->id)->pluck('id');
+        if (!$ids || !count($ids)) {
+            return;
+        }
+        $cabox = new \Zen\Cabox\Classes\Cabox('rivercrs');
+        foreach ($ids as $id) {
+            $cabox->del('rcrs:' . $id);
+        }
     }
 
     # Motorships after delete event

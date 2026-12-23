@@ -4,24 +4,19 @@
     <div class="cookie-block__inner">
         <div class="cookie-block__content">
             <div class="cookie-block__text">
-                Мы используем файлы cookie, чтобы обеспечить корректную работу сайта, а также для аналитики и маркетинга. Вы можете принять все файлы cookie или отказаться от необязательных.
-                <br> Подробнее в <a href="/politika-konfidencialnosti" target="_blank" class="cookie-block__link">Политике конфиденциальности.</a>
+                Мы используем файлы cookie, чтобы обеспечить корректную работу сайта, а также для аналитики и маркетинга. Продолжая использование сайта, <a href="/politika-cookie" target="_blank" class="cookie-block__link">Вы соглашаетесь на использование файлов cookie</a>.
             </div>
-            <div class="cookie-block__btns">
-                <button id="cookie-accept">Принять всё</button>
-                <button id="cookie-reject">Отклонить</button>
-            </div>
-        </div>  
+            <button id="cookie-accept" type="button">Ок</button>
+        </div>
     </div>
 <style>
     #cookie-block {
         display: none;
     }
 
-    #cookie-block a {
-        color: #333;
-        text-decoration-color: #333;
-        text-decoration: underline
+    #cookie-block .cookie-block__link {
+        color: #1e88e5;
+        text-decoration: underline;
     }
 
     #cookie-block .cookie-block__inner {
@@ -33,71 +28,65 @@
         background: #fff;
         border-top: 1px solid #ddd;
         padding: 16px;
-        font: 14px/1.1 sans-serif;
+        font: 14px/1.4 sans-serif;
         color: #333;
         box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.1);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 12px;
-    }
-
-    #cookie-block .cookie-block__btns {
-        display: flex;
-        width: 100%;
     }
 
     #cookie-block .cookie-block__content {
-        max-width: 720px;
+        max-width: 1100px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
     }
 
     #cookie-block .cookie-block__text {
         text-align: left;
-        margin-bottom: 25px;
-    }
-
-    #cookie-accept,
-    #cookie-reject {
-        padding: 8px 16px;
-        border-radius: 6px;
-        cursor: pointer;
-        font-weight: bold;
     }
 
     #cookie-accept {
-        background: #fff;
-        color: #333;
-        border: 1px solid #333;
-        margin-right: 30px;
-    }
-
-    #cookie-reject {
-        background: none;
+        flex: 0 0 auto;
+        padding: 8px 28px;
         border: none;
-        text-decoration: underline;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        background: #1e88e5;
+        color: #fff;
     }
 
-    #cookie-block button:hover {
-        opacity: .75;
+    #cookie-accept:hover {
+        opacity: .85;
+    }
+
+    @media (max-width: 640px) {
+        #cookie-block .cookie-block__content {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        #cookie-accept {
+            align-self: flex-end;
+        }
     }
 </style>
 </div>
 
 <script>
     (function () {
-        const block = document.getElementById('cookie-block');
-        const acceptBtn = document.getElementById('cookie-accept');
-        const rejectBtn = document.getElementById('cookie-reject');
-        const hideCookieBlock = () => {
-            localStorage.setItem('cookieConsent', 'true');
-            block.style.display = 'none';
+        var block = document.getElementById('cookie-block');
+        var acceptBtn = document.getElementById('cookie-accept');
+        if (!block || !acceptBtn) {
+            return;
         }
-
         if (localStorage.getItem('cookieConsent') !== 'true') {
             block.style.display = 'block';
         }
-
-        rejectBtn?.addEventListener('click', hideCookieBlock)
-        acceptBtn?.addEventListener('click', hideCookieBlock);
+        acceptBtn.addEventListener('click', function () {
+            localStorage.setItem('cookieConsent', 'true');
+            block.style.display = 'none';
+        });
     })();
 </script>

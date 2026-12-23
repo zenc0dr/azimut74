@@ -427,7 +427,7 @@ class Exist
             $cache_ttl = 10;
         }
 
-        $cache_key = "exist_min_price:gama:$checkin_id";
+        $cache_key = 'exist_min_price:' . $checkin_id;
         if (Cache::has($cache_key)) {
             $payload = Cache::get($cache_key);
             $payload['cached'] = true;
@@ -436,54 +436,17 @@ class Exist
         }
 
         $checkin = Checkin::find($checkin_id);
-        if (!$checkin || strtolower((string)$checkin->eds_code) !== 'gama') {
-            $this->json([
-                'success' => false,
-                'error' => 'unsupported_source',
-                'checkin_id' => $checkin_id,
-                'min_price' => null,
-                'cached' => false,
-            ]);
-            return;
+        $min_price = $checkin ? $this->collectorMinPrice($checkin) : 0;
+        if ($min_price <= 0 && $checkin) {
+            $min_price = (int) $checkin->start_price;
         }
-
-        try {
-            // force_cached=true отключает "array" кеш на 15 минут и инициирует
-            // запрос в "live" слой для актуализации данных источника.
-            $exist_data = $this->get($checkin, 'array', true, true);
-        } catch (\Throwable $exception) {
-            Log::error('Exist getMinPrice error: ' . $exception->getMessage());
-            $this->json([
-                'success' => false,
-                'error' => 'source_unavailable',
-                'checkin_id' => $checkin_id,
-                'min_price' => null,
-                'cached' => false,
-            ]);
-            return;
-        }
-
-        if (!is_array($exist_data)) {
-            $this->json([
-                'success' => false,
-                'error' => 'source_unavailable',
-                'checkin_id' => $checkin_id,
-                'min_price' => null,
-                'cached' => false,
-            ]);
-            return;
-        }
-
-        $min_price = $this->extractMinPrice($exist_data);
-        if (!$min_price) {
-            $deactivated = $this->deactivateGamaCheckin($checkin_id);
+        if ($min_price <= 0) {
             $this->json([
                 'success' => false,
                 'error' => 'price_not_found',
                 'checkin_id' => $checkin_id,
                 'min_price' => null,
                 'cached' => false,
-                'deactivated' => $deactivated,
             ]);
             return;
         }
@@ -496,9 +459,63 @@ class Exist
             'currency' => 'RUB',
             'cached' => false,
         ];
-
         Cache::put($cache_key, $payload, $cache_ttl);
         $this->json($payload);
+    }
+
+    /**
+     * Живая цена из vortex-collector. 0 — коллектор молчит или в документе нет цен.
+     */
+    protected function collectorMinPrice(Checkin $checkin): int
+    {
+        $source = $this->collectorSource((string) $checkin->eds_code);
+        $externalId = (int) $checkin->eds_id;
+        $base = rtrim((string) env('COLLECTOR_URL', ''), '/');
+        if ($source === '' || $externalId <= 0 || $base === '') {
+            return 0;
+        }
+        $url = $base . '/sources/' . rawurlencode($source) . '/cruises/' . rawurlencode((string) $externalId);
+        $handle = curl_init($url);
+        curl_setopt_array($handle, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 20,
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+        ]);
+        $body = curl_exec($handle);
+        $status = (int) curl_getinfo($handle, CURLINFO_HTTP_CODE);
+        curl_close($handle);
+        if ($body === false || $status < 200 || $status >= 300) {
+            return 0;
+        }
+        $document = json_decode($body, true);
+        if (!is_array($document)) {
+            return 0;
+        }
+        $min = 0;
+        foreach (is_array($document['prices'] ?? null) ? $document['prices'] : [] as $price) {
+            if (!is_array($price)) {
+                continue;
+            }
+            $value = (int) ($price['price_value'] ?? 0);
+            if ($value > 0 && ($min === 0 || $value < $min)) {
+                $min = $value;
+            }
+        }
+        return $min;
+    }
+
+    protected function collectorSource(string $edsCode): string
+    {
+        $edsCode = strtolower(trim($edsCode));
+        $map = [
+            'waterway' => 'vodohod',
+            'vodohod' => 'vodohod',
+            'infoflot' => 'infoflot',
+            'germes' => 'germes',
+            'gama' => 'gama',
+            'volga' => 'volga',
+        ];
+        return $map[$edsCode] ?? '';
     }
 
     /**

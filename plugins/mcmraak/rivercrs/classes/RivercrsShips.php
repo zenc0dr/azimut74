@@ -97,7 +97,7 @@ class RivercrsShips
         foreach ($ships as $ship) {
             $items[] = [
                 'motorship_id' => $ship->id,
-                'pic' => $ship->pic,
+                'pic' => $ship->cardImage(),
                 'youtube_link' => $ship->youtube_link,
                 'name' => $ship->alt_name,
                 'motorship_status' => $ship->status->name ?? null,

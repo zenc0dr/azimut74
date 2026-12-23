@@ -81,16 +81,21 @@ class Search
                 continue;
             }
 
-            $result['checkins'][$item->checkin_id] = [
-                'ship_id' => $item->ship_id,
-                'date' => $this->dateFormatter($item->date),
-                'days' => $item->days,
-            ];
-            $result['ways'][] = [
-                'checkin_id' => $item->checkin_id,
-                'town_id' => $item->town_id,
-                'start' => ($item->order) ? 0 : 1,
-            ];
+            if (!isset($result['checkins'][$item->checkin_id])) {
+                $result['checkins'][$item->checkin_id] = [
+                    'ship_id' => $item->ship_id,
+                    'date' => $this->dateFormatter($item->date),
+                    'days' => $item->days,
+                    'from' => [],
+                    'dest' => [],
+                ];
+            }
+            $townId = (int) $item->town_id;
+            if ((int) $item->order === 0) {
+                $result['checkins'][$item->checkin_id]['from'][$townId] = $townId;
+            } else {
+                $result['checkins'][$item->checkin_id]['dest'][$townId] = $townId;
+            }
             $town_name = empty($item->town_alt_name)
                 ? $item->town_name
                 : $item->town_alt_name;
@@ -118,7 +123,9 @@ class Search
                 'id' => $id,
                 'ship_id' => $item['ship_id'],
                 'date' => $item['date'],
-                'days' => $item['days']
+                'days' => $item['days'],
+                'from' => array_values($item['from']),
+                'dest' => array_values($item['dest']),
             ];
         }
 

@@ -9,7 +9,7 @@ class RivercrsShip
             'meta_description' => $ship->metadesc,
             'meta_keywords' => $ship->metakey,
             'ship' => $ship,
-            'ship_pic' => $ship->pic,
+            'ship_pic' => $ship->cardImage(),
             'ship_name' => $ship->alt_name,
             'ship_images' => $ship->images->pluck('path')->toArray(),
             'ship_video' => $ship->youtube_link,

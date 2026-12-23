@@ -50,7 +50,7 @@
                                     v-if="hasDiscounts(ship)"
                                     @click="record_with_discounts = ship">
                                     <img src="/themes/prokruiz/assets/img/svg/discount.svg" alt="Скидки">
-                                    Акции
+                                    Акция
                                     <i class="bi bi-caret-down-fill"></i>
                                 </div>
                             </div>

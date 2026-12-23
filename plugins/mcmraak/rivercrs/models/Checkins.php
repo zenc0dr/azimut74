@@ -398,7 +398,11 @@ class Checkins extends Model
         $cache = $cabox->get($cache_key);
 
         if (!$clear && $cache) {
-            return $cache;
+            $cachedImage = $cache['image'] ?? '';
+            # В кеше осталась заглушка prokruiz: пересобрать карточку.
+            if (!is_string($cachedImage) || strpos($cachedImage, 'ship-mini.png') === false) {
+                return self::withoutEmptyPermanentDiscounts($cache);
+            }
         }
 
         $checkin = self::find($checkin_id);
@@ -411,7 +415,7 @@ class Checkins extends Model
         $result = [
             'id' => $checkin->id,
             'eds_code' => $checkin->eds_code,
-            'image' => $ship->pic,
+            'image' => $ship->cardImage(),
             'youtube' => $ship->youtube_link,
             'motorship_id' => $ship->id,
             'motorship_name' => $ship->alt_name,
@@ -424,8 +428,20 @@ class Checkins extends Model
             'days' => $checkin->days . ' ' . $checkin->incline(['день', 'дня', 'дней'], $checkin->days),
         ];
 
+        $result = self::withoutEmptyPermanentDiscounts($result);
+
         //Cache::add($cache_key, $result, 1440);
         $cabox->put($cache_key, $result);
+        return $result;
+    }
+
+    protected static function withoutEmptyPermanentDiscounts($result)
+    {
+        if (!is_array($result)) {
+            return $result;
+        }
+        $filled = Motorships::filledPermanentDiscounts($result['permanent_discounts'] ?? null);
+        $result['permanent_discounts'] = $filled ?: null;
         return $result;
     }
 

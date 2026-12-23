@@ -358,23 +358,11 @@ export default {
                 days_obj={},
                 ship_obj={}
 
-            // Collect town and desc
-            for (let i in this.DB.ways) {
-                let town_id = this.DB.ways[i].town_id
-                if (!this.DB.soft[town_id]) {
-                    if (this.DB.ways[i].start) {
-                        // Add to town options
-                        if (this.DB.towns[town_id]) {
-                            town_obj[town_id] = this.DB.towns[town_id]
-                        }
-                    } else {
-                        // Add to dest options
-                        if (this.DB.towns[town_id]) {
-                            dest_obj[town_id] = this.DB.towns[town_id]
-                        }
-                    }
-                }
-                this.toTable(this.DB.ways[i])
+            // Collect town and desc. Точки маршрута приходят двумя списками номеров.
+            for (let i in this.DB.checkins) {
+                let checkin = this.DB.checkins[i]
+                this.collectTownList(checkin.id, checkin.from, 1, town_obj, dest_obj)
+                this.collectTownList(checkin.id, checkin.dest, 0, town_obj, dest_obj)
             }
 
             // Collect days (только сегодня и будущие даты для календаря)
@@ -516,6 +504,28 @@ export default {
             setTimeout(() => {
                 this.alert = 'Круизов найдено: ' + this.find_count
             }, 100)
+        },
+        collectTownList(checkinId, townIds, start, townObj, destObj) {
+            if (!townIds) {
+                return
+            }
+            for (let i in townIds) {
+                let town_id = townIds[i]
+                if (!this.DB.soft[town_id]) {
+                    if (start) {
+                        if (this.DB.towns[town_id]) {
+                            townObj[town_id] = this.DB.towns[town_id]
+                        }
+                    } else if (this.DB.towns[town_id]) {
+                        destObj[town_id] = this.DB.towns[town_id]
+                    }
+                }
+                this.toTable({
+                    checkin_id: checkinId,
+                    town_id: town_id,
+                    start: start
+                })
+            }
         },
         // Добавить запись в таблицу поиска
         toTable(way)

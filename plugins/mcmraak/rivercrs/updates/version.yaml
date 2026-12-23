@@ -165,3 +165,6 @@
 1.1.55:
     - 'Дата публикации справки для schema.org'
     - builder_table_update_mcmraak_rivercrs_reference_published_at.php
+1.1.56:
+    - 'Индекс checkin_id у маршрутов заезда'
+    - builder_table_update_mcmraak_rivercrs_waybills_checkin_id_index.php

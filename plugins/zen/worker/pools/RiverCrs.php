@@ -138,17 +138,19 @@ class RiverCrs
 
             if ($cabin) {
                 // Обновляем category только если оно совпадает с {source}_name
-                // (т.е. не было изменено вручную)
+                // (т.е. не было изменено вручную) и источник не подсовывает голый id.
                 if ($cabin->category === $cabin->{$eds_code . '_name'}) {
-                    if ($cabin->category !== $category_name) {
+                    if ($cabin->category !== $category_name && !$this->keepHumanLabel($cabin->category, $category_name)) {
                         $cabin->category = $category_name;
                     }
                 }
                 if ($places !== null && $places > 0 && $cabin->places_main_count !== $places) {
                     $cabin->places_main_count = $places;
                 }
-                // Обновляем имя источника, если изменилось
-                if ($cabin->{$eds_code . '_name'} !== $category_name) {
+                // Обновляем имя источника, если изменилось и это не замена названия на id.
+                if ($cabin->{$eds_code . '_name'} !== $category_name
+                    && !$this->keepHumanLabel($cabin->{$eds_code . '_name'}, $category_name)
+                ) {
                     $cabin->{$eds_code . '_name'} = $category_name;
                 }
                 if ($cabin->isDirty()) {
@@ -191,9 +193,9 @@ class RiverCrs
                     $cabin->{$eds_code . '_name'} = $category_name;
                 }
                 // Обновляем category только если оно совпадает с {source}_name
-                // (т.е. не было изменено вручную)
+                // (т.е. не было изменено вручную) и источник не подсовывает голый id.
                 if ($cabin->category === $cabin->{$eds_code . '_name'}) {
-                    if ($cabin->category !== $category_name) {
+                    if ($cabin->category !== $category_name && !$this->keepHumanLabel($cabin->category, $category_name)) {
                         $cabin->category = $category_name;
                     }
                 }
@@ -220,6 +222,20 @@ class RiverCrs
         $cabin->save();
 
         return $this->cache[$key] = $cabin->id;
+    }
+
+    /**
+     * Голый числовой код источника не затирает уже записанное название.
+     * ВолгаВолга присылает id класса (502, 18001) вместо «Альфа(2)».
+     */
+    protected function keepHumanLabel($current, string $incoming): bool
+    {
+        $current = trim((string) $current);
+        $incoming = trim($incoming);
+        if ($current === '' || $incoming === '') {
+            return false;
+        }
+        return ctype_digit($incoming) && !ctype_digit($current);
     }
 
     public function isCabinNotLet($cabin_name, $motorship_id, $not_let = null)

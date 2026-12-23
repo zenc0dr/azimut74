@@ -1,10 +1,17 @@
 <?php
 
+# Служебные маршруты парсеров. Витрина их не вызывает, экран в /console вызывает с сессией админки.
+$rivercrsBackendOnly = function () {
+    if (!BackendAuth::check()) {
+        App::abort(404);
+    }
+};
 
-Route::group(['middleware' => 'web'], function () {
+Route::group(['middleware' => 'web'], function () use ($rivercrsBackendOnly) {
 
-    # DEBUG MAIN route # НЕ ТРОГАТЬ!
-    Route::get('/rivercrs/debug/{method}', function($method){
+    # DEBUG MAIN route. Для админки, снаружи 404.
+    Route::get('/rivercrs/debug/{method}', function ($method) use ($rivercrsBackendOnly) {
+        $rivercrsBackendOnly();
         return App::call('Mcmraak\Rivercrs\Classes\\'.$method);
     });
 
@@ -80,23 +87,33 @@ Route::group(['middleware' => 'web'], function () {
     # DEBUG
     #Route::get('/rivercrs/debug_filter', 'Mcmraak\Rivercrs\Controllers\Selector@idsQueryString');
     # DEBUG UPLOAD
-    Route::get('/rivercrs/volga_debug', 'Mcmraak\Rivercrs\Controllers\VolgaSettings@getVolgaExcursion');
+    Route::get('/rivercrs/volga_debug', function () use ($rivercrsBackendOnly) {
+        $rivercrsBackendOnly();
+        return App::call('Mcmraak\Rivercrs\Controllers\VolgaSettings@getVolgaExcursion');
+    });
 
     # DEBUG onRemoveNotActual
-    Route::get('/rivercrs/ids_memory', 'Mcmraak\Rivercrs\Classes\Idmemory@idsCount');
+    Route::get('/rivercrs/ids_memory', function () use ($rivercrsBackendOnly) {
+        $rivercrsBackendOnly();
+        return App::call('Mcmraak\Rivercrs\Classes\Idmemory@idsCount');
+    });
 
     # DELETE EDS
-    Route::get('/rivercrs/api/v1/remove_eds/{eds_code}', function ($eds_code) {
-        if(!BackendAuth::check()) return;
+    Route::get('/rivercrs/api/v1/remove_eds/{eds_code}', function ($eds_code) use ($rivercrsBackendOnly) {
+        $rivercrsBackendOnly();
         return \Mcmraak\Rivercrs\Classes\Getter::removeEds($eds_code);
     });
 
     #DEBUG Germes schelude
-    Route::get('/rivercrs/debug_germes_schelude', 'Mcmraak\Rivercrs\Classes\Exist\GermesSchelude@render');
+    Route::get('/rivercrs/debug_germes_schelude', function () use ($rivercrsBackendOnly) {
+        $rivercrsBackendOnly();
+        return App::call('Mcmraak\Rivercrs\Classes\Exist\GermesSchelude@render');
+    });
 
 
 
-    Route::get('/rivercrs/api/v2/cache/{type}/{method}/{id?}', function($type, $method, $id=null){
+    Route::get('/rivercrs/api/v2/cache/{type}/{method}/{id?}', function ($type, $method, $id = null) use ($rivercrsBackendOnly) {
+        $rivercrsBackendOnly();
         return App::call('Mcmraak\Rivercrs\Classes\Parser@cacheWarmUp', [
             'method' => $method,
             'type' => $type,
@@ -104,7 +121,8 @@ Route::group(['middleware' => 'web'], function () {
         ]);
     });
 
-    Route::match(['get', 'post'], '/rivercrs/api/v2/parser/{method}', function ($method) {
+    Route::match(['get', 'post'], '/rivercrs/api/v2/parser/{method}', function ($method) use ($rivercrsBackendOnly) {
+        $rivercrsBackendOnly();
         return App::call("Mcmraak\Rivercrs\Classes\Getter@$method", ['method' => $method]);
     });
 

@@ -92,7 +92,7 @@
                                 v-if="hasDiscounts(record)"
                                 @click="record_with_discounts = record">
                                 <img src="/themes/prokruiz/assets/img/svg/discount.svg" alt="Скидки">
-                                Акции
+                                Акция
                                 <i class="bi bi-caret-down-fill"></i>
                             </div>
                         </div>
@@ -111,7 +111,6 @@
                                         <template v-else>{{ formatPrice(record.price_start) }}</template>
                                     </span> р./чел
                                 </div>
-                                <div class="fs-ss">без учёта скидок</div>
                             </div>
                             <div class="text-center">
                                 <a class=" result-item__booking d-flex flex-column bg-red-200 c-primary-100 text-decoration-none rounded px-5 px-md-2 py-3 py-md-2"
@@ -129,7 +128,7 @@
                                 v-if="hasDiscounts(record)"
                                 @click="record_with_discounts = record">
                                 <img src="/themes/prokruiz/assets/img/svg/discount.svg" alt="Скидки">
-                                Акции
+                                Акция
                                 <i class="bi bi-caret-down-fill"></i>
                             </div>
                             <div
@@ -145,7 +144,6 @@
                                         <template v-else>{{ formatPrice(record.price_start) }}</template>
                                     </span> р./чел
                                 </div>
-                                <div class="fs-ss">без учёта скидок</div>
                             </div>
                         </div>
                         <div class="text-center">

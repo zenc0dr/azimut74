@@ -20,7 +20,7 @@ class RivercrsCheckin
             'meta_keywords' => $ship->metakey,
             'checkin' => $checkin,
             'ship_id' => $ship->id,
-            'ship_pic' => $ship->pic,
+            'ship_pic' => $ship->cardImage(),
             'ship_name' => $ship->alt_name,
             'ship_standard_name' => $ship->standard_name,
             'ship_images' => $ship->images->pluck('path')->toArray(),
