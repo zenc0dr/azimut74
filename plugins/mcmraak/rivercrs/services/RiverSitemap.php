@@ -9,13 +9,17 @@ class RiverSitemap
 {
     public static function generate()
     {
-        if (Cache::has('rivercrs.sitemap.items')) {
-            return Cache::get('rivercrs.sitemap.items');
+        $cache_key = 'rivercrs.sitemap.items.canonical';
+
+        if (Cache::has($cache_key)) {
+            return Cache::get($cache_key);
         }
 
         $items = [];
 
-        $url_start = env('APP_URL') . '/russia-river-cruises/';
+        // Канонический домен для sitemap: основной домен азимут-тур.рф.
+        // APP_URL на проде указывает на технический azimut74.os3.pro, поэтому здесь не используется.
+        $url_start = 'https://xn----7sbveuzmbgd.xn--p1ai/russia-river-cruises/';
 
         DB::table('mcmraak_rivercrs_cruises')
             ->where('active', 1)
@@ -77,7 +81,7 @@ class RiverSitemap
                 ];
             });
 
-        Cache::add('rivercrs.sitemap.items', $items, 1439);
+        Cache::add($cache_key, $items, 1439);
         return $items;
     }
 }
