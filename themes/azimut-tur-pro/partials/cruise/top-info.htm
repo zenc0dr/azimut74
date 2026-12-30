@@ -21,12 +21,14 @@
 			<div class="cruise__item-left">
 				<div class="cruise__item-left_img" style="background-image: url({{ RiverCRS.ship_pic }})"></div>
 				<div class="cruise__item-left_actions">
-					<a class="cruise__item-left_youtube" href="{{ RiverCRS.ship_video }}" modal=".youtube-content">
-						<img src="{{'assets/images/components/cruise/youtube.svg'|theme}}" alt="youtube"/>
-					</a>
-					<div class="youtube-content" style="display: none">
-						<iframe loading="lazy" src="{{ RiverCRS.ship_video }}" frameborder="0" allowfullscreen=""></iframe>
-					</div>
+					{% if RiverCRS.ship_video %}
+						<a class="cruise__item-left_youtube" href="{{ RiverCRS.ship_video }}" modal=".youtube-content">
+							<img src="{{'assets/images/components/cruise/youtube.svg'|theme}}" alt="youtube"/>
+						</a>
+						<div class="youtube-content" style="display: none">
+							<iframe loading="lazy" src="{{ RiverCRS.ship_video }}" frameborder="0" allowfullscreen=""></iframe>
+						</div>
+					{% endif %}
 					{% if RiverCRS.reviewsWidget %}
 					<a href="#page-reviews-widget" class="btn red cruise__item-left_reviews-link">Смотреть отзывы</a>
 					{% endif %}

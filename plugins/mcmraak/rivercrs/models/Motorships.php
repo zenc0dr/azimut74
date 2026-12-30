@@ -140,13 +140,219 @@ class Motorships extends Model
     }
 
     # Витрина Азимут-Тур. getPic без галереи отдаёт чужой теплоход из темы prokruiz.
+    # Превью карточки кладём в storage/temp/public: storage/temp/uploads закрыт .htaccess (404).
+    # Если локальной копии оригинала нет, скачиваем его из хранилища с таймаутом.
     public function cardImage()
     {
-        $pic = $this->pic;
-        if (!is_string($pic) || $pic === '' || strpos($pic, 'ship-mini.png') !== false) {
-            return '/themes/azimut-tur/assets/images/nophoto.png';
+        $placeholder = '/themes/azimut-tur/assets/images/nophoto.png';
+        $file = null;
+        try {
+            $file = $this->images()->orderBy('sort_order')->first();
+            if (!$file) {
+                return $placeholder;
+            }
+
+            $thumb = $this->cardThumbnail($file);
+            if ($thumb) {
+                return $thumb;
+            }
+
+            # Превью сделать не удалось: отдаём оригинал, если он доступен по ссылке.
+            $original = $file->getPath();
+            if (is_string($original) && $original !== '') {
+                return $original;
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('cardImage: ' . $e->getMessage());
         }
-        return $pic;
+        return $placeholder;
+    }
+
+    # Возвращает URL превью шириной 800px из storage/temp/public/rivercrs_cards или null.
+    protected function cardThumbnail($file)
+    {
+        $stamp = (string) $file->updated_at;
+        $name = md5($file->getPath() . '|' . $stamp) . '_w800.jpg';
+        $dir = storage_path('temp/public/rivercrs_cards');
+        $target = $dir . '/' . $name;
+        $url = '/storage/temp/public/rivercrs_cards/' . $name;
+
+        if (is_file($target) && filesize($target) > 0) {
+            return $url;
+        }
+
+        # Недавно не получилось скачать или обработать: не тормозим страницу повторно.
+        $fail = $target . '.fail';
+        if (is_file($fail) && filemtime($fail) > time() - 600) {
+            return null;
+        }
+
+        $source = $this->cardSourcePath($file);
+        if (!$source) {
+            $this->cardMarkFailed($dir, $fail);
+            return null;
+        }
+
+        if (!is_dir($dir) && !@mkdir($dir, 0777, true) && !is_dir($dir)) {
+            return null;
+        }
+
+        $tmp = $target . '.' . getmypid() . '.tmp';
+        try {
+            if (!$this->cardResizeToJpeg($source, $tmp, 800, 80)) {
+                @unlink($tmp);
+                $this->cardMarkFailed($dir, $fail);
+                return null;
+            }
+        } catch (\Throwable $e) {
+            @unlink($tmp);
+            $this->cardMarkFailed($dir, $fail);
+            return null;
+        }
+
+        if (!is_file($tmp) || filesize($tmp) === 0) {
+            @unlink($tmp);
+            $this->cardMarkFailed($dir, $fail);
+            return null;
+        }
+        @chmod($tmp, 0664);
+        if (!@rename($tmp, $target)) {
+            @unlink($tmp);
+            return is_file($target) ? $url : null;
+        }
+        @unlink($fail);
+        return $url;
+    }
+
+    # Уменьшает картинку до ширины $width и сохраняет JPEG. Возвращает false при ошибке.
+    protected function cardResizeToJpeg($source, $target, $width, $quality)
+    {
+        if (!function_exists('imagecreatetruecolor')) {
+            return false;
+        }
+        $info = @getimagesize($source);
+        if (!$info || empty($info[0]) || empty($info[1])) {
+            return false;
+        }
+        $data = @file_get_contents($source);
+        if ($data === false) {
+            return false;
+        }
+        $src = @imagecreatefromstring($data);
+        unset($data);
+        if (!$src) {
+            return false;
+        }
+
+        if ($info[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+            $exif = @exif_read_data($source);
+            $orientation = is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1;
+            if (in_array($orientation, [3, 6, 8], true)) {
+                $angle = $orientation === 3 ? 180 : ($orientation === 6 ? -90 : 90);
+                $rotated = @imagerotate($src, $angle, 0);
+                if ($rotated) {
+                    imagedestroy($src);
+                    $src = $rotated;
+                }
+            }
+        }
+
+        $sw = imagesx($src);
+        $sh = imagesy($src);
+        $dw = min($width, $sw);
+        $dh = max(1, (int) round($sh * $dw / $sw));
+        $dst = imagecreatetruecolor($dw, $dh);
+        $white = imagecolorallocate($dst, 255, 255, 255);
+        imagefilledrectangle($dst, 0, 0, $dw, $dh, $white);
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $dw, $dh, $sw, $sh);
+        $ok = imagejpeg($dst, $target, $quality);
+        imagedestroy($dst);
+        imagedestroy($src);
+        return $ok;
+    }
+
+    # Локальный путь к оригиналу: локальный диск, уже скачанная копия или загрузка по ссылке с таймаутом.
+    protected function cardSourcePath($file)
+    {
+        $path = $file->getPath();
+        if (!is_string($path) || $path === '') {
+            return null;
+        }
+
+        $relative = parse_url($path, PHP_URL_PATH);
+        if (is_string($relative) && strpos($relative, '/storage/app/uploads/') === 0) {
+            $local = base_path($relative);
+            if (is_file($local) && filesize($local) > 0) {
+                return $local;
+            }
+        }
+
+        $dir = storage_path('temp/public/rivercrs_cards/src');
+        $ext = strtolower(pathinfo($file->disk_name, PATHINFO_EXTENSION)) ?: 'jpg';
+        $stamp = (string) $file->updated_at;
+        $cached = $dir . '/' . md5($path . '|' . $stamp) . '.' . $ext;
+        if (is_file($cached) && filesize($cached) > 0) {
+            return $cached;
+        }
+
+        $url = $path;
+        if (strpos($url, '//') === 0) {
+            $url = 'https:' . $url;
+        } elseif (strpos($url, 'http') !== 0) {
+            $url = rtrim(Config::get('app.url'), '/') . '/' . ltrim($url, '/');
+        }
+
+        if (!is_dir($dir) && !@mkdir($dir, 0777, true) && !is_dir($dir)) {
+            return null;
+        }
+
+        $data = $this->cardDownload($url);
+        if ($data === null || $data === '' || @getimagesizefromstring($data) === false) {
+            return null;
+        }
+        $tmp = $cached . '.' . getmypid() . '.tmp';
+        if (@file_put_contents($tmp, $data) === false || !@rename($tmp, $cached)) {
+            @unlink($tmp);
+            return is_file($cached) ? $cached : null;
+        }
+        @chmod($cached, 0664);
+        return $cached;
+    }
+
+    protected function cardDownload($url)
+    {
+        $limit = 25 * 1024 * 1024;
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 3,
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_TIMEOUT => 8,
+                CURLOPT_NOSIGNAL => true,
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            ]);
+            $data = curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($data === false || $code !== 200 || strlen($data) > $limit) {
+                return null;
+            }
+            return $data;
+        }
+
+        $context = stream_context_create(['http' => ['timeout' => 8, 'follow_location' => 1]]);
+        $data = @file_get_contents($url, false, $context, 0, $limit);
+        return $data === false ? null : $data;
+    }
+
+    protected function cardMarkFailed($dir, $fail)
+    {
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0777, true);
+        }
+        @touch($fail);
     }
 
     public function setExistRoomsAttribute($json_string)
